@@ -2,37 +2,66 @@ import dotenv
 import os
 from openai import OpenAI
 dotenv.load_dotenv()
-llm = OpenAI(api_key=os.getenv('GROQ_API_KEY'),base_url='https://api.groq.com/openai/v1')
-messages=[
-    {'role':'system',
-     'content':'''You are a helpful assistant.
-     Your name is AI Chatbot.
-     Introduce yourself in the first message.
-     Give short and helpful answers.'''}
-]
-def bot(message):
-   messages.append({
-        'role':'user',
-        'content':message
-    })
-   respnse = llm.chat.completions.create(model='openai/gpt-oss-20b',messages=messages)
-   response_text=respnse.choices[0].message.content
-   messages.append({
-        'role':'assistant',
-        'content':response_text
-   })
-   return response_text
+import tiktoken
 
-def chat():
-    while True:
-           user_input = input("Ask Something: (type q to terminate): ").strip().lower()
-           if user_input == 'q':
-            break
-           bont_answer = bot(user_input)
-           print(bont_answer)
+class ChatBot:
+    def __init__(self):
+        self.llm = OpenAI(api_key=os.getenv('GROQ_API_KEY'),base_url='https://api.groq.com/openai/v1')
+        self.messages=[
+            {'role':'system',
+            'content':'''You are a helpful assistant.
+            Your name is AI Chatbot.
+            Introduce yourself in the first message.
+            Give short and helpful answers.'''}
+        ]
+        self.total_tokens = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+    def bot(self,message):
+
+            self.messages.append({
+                    'role':'user',
+                    'content':message
+                })
+            respnse = self.llm.chat.completions.create(model='openai/gpt-oss-20b',messages=self.messages)
+            response_text=respnse.choices[0].message.content
+            self.messages.append({
+                    'role':'assistant',
+                    'content':response_text
+            })
+
+            self.total_tokens += respnse.usage.total_tokens
+            self.input_tokens += respnse.usage.prompt_tokens
+            self.output_tokens += respnse.usage.completion_tokens
+            return response_text
+
+    def chat(self):
+        encodings=tiktoken.get_encoding('cl100k_base')
+        while True:
+            user_input = input("Ask Something: (type q to terminate): ").strip().lower()
+            if user_input == 'q':
+                break
+            token_limit = len(encodings.encode(user_input))
+            if token_limit>10:
+                 print('Your limit exceed.Please try to shorter one')
+                 continue
+            bot_answer = self.bot(user_input)
+            print(bot_answer)
+
+    def report(self):
+         for message in self.messages:
+              print(message)
+
+         print(self.total_tokens)
+         print(f"${(self.input_tokens * 0.05 + self.output_tokens*0.08)/1_000_000}")
+
+
 def main():
-   chat()
+    bot= ChatBot()
+    bot.chat()
+    bot.report()
+
+
 if __name__ == '__main__':
     main()
-# foundation models have variaty of knowledge vast range of data like math code etc we don't need to use in real world applicagtions because we don't need all wide range of data
-# Prompt Engineering is used when we have specific thing to adapt.To make the model more specific we need to adapt to our requirements.Most of the cases this solution is enough but we have other solutions like RAG,Fine tuning when prompt engineering is not enough
+#Foundation models possess a vast range of general knowledge—covering topics like math, coding, and science—that we often don't need in full for specific real-world applications. To tailor a model to our exact requirements, we start with Prompt Engineering. While this approach is sufficient for most use cases, we can turn to advanced techniques like RAG (Retrieval-Augmented Generation) or Fine-Tuning when prompt engineering alone isn't enough.
