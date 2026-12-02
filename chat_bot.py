@@ -2,8 +2,7 @@ import dotenv
 import os
 from openai import OpenAI
 dotenv.load_dotenv()
-import tiktoken
-
+from transformers import AutoTokenizer
 class ChatBot:
     def __init__(self):
         self.llm = OpenAI(api_key=os.getenv('GROQ_API_KEY'),base_url='https://api.groq.com/openai/v1')
@@ -36,7 +35,7 @@ class ChatBot:
             return response_text
 
     def chat(self):
-        encodings=tiktoken.get_encoding('cl100k_base')
+        encodings=AutoTokenizer.from_pretrained('meta-llama/Llama-3.1-8B')
         while True:
             user_input = input("Ask Something: (type q to terminate): ").strip().lower()
             if user_input == 'q':
@@ -45,6 +44,9 @@ class ChatBot:
             if token_limit>10:
                  print('Your limit exceed.Please try to shorter one')
                  continue
+            if self.total_tokens > 300:
+                 print('Unfortunately You have reached the daily limit.Please Try again tomorrow.')
+                 break
             bot_answer = self.bot(user_input)
             print(bot_answer)
 
