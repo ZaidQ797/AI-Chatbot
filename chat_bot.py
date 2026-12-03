@@ -17,6 +17,28 @@ class ChatBot:
         self.total_tokens = 0
         self.input_tokens = 0
         self.output_tokens = 0
+        self.iteration = 0
+
+    def trim_messages(self,max_messages=4):
+            if len(self.messages) < max_messages:
+                return
+
+            system_messages = [m for m in self.messages if m['role'] == 'system']
+            other_messages = [m for m in self.messages if m['role'] != 'system']
+            trimmeed_messages = other_messages[-max_messages:] # it will extract the last 4 messages from list
+            self.messages = [*system_messages, *trimmeed_messages] # * is called unpackign operator
+
+    def summerize_messages(self):
+         if self.iteration % 5 != 0:
+              return
+         system_messages = [m for m in self.messages if m['role'] == 'system']
+         other_messages = [m for m in self.messages if m['role'] != 'system']
+         early_messages,last_messages = (other_messages[0:5],other_messages[5:])
+         response = self.llm.chat.completions.create(model='openai/gpt-oss-20b',messages=[{'role':'system','content':'Summerize these messages consicely and keep the facts and decisions'},*early_messages],)
+         summerized_message = {'role':'system',
+         'content':f'''This is the summary of early 5 messages:{response.choices[0].message.content}'''}
+         self.messages = [*system_messages,summerized_message,*last_messages]
+
     def bot(self,message):
 
             self.messages.append({
@@ -41,6 +63,8 @@ class ChatBot:
                     'role':'assistant',
                     'content':response_text
             })
+            self.summerize_messages() # summerization
+            # self.trim_messages() #sliding window
 
 
 
@@ -54,7 +78,7 @@ class ChatBot:
             if token_limit > 10:
                  print('Your limit exceed.Please try to shorter one')
                  continue
-            if self.total_tokens > 300:
+            if self.total_tokens > 13000:
                  print('Unfortunately You have reached the daily limit.Please Try again tomorrow.')
                  break
             self.bot(user_input)
