@@ -1,5 +1,6 @@
 import dotenv
 import os
+import time
 from openai import OpenAI
 dotenv.load_dotenv()
 from transformers import AutoTokenizer
@@ -22,33 +23,41 @@ class ChatBot:
                     'role':'user',
                     'content':message
                 })
-            respnse = self.llm.chat.completions.create(model='openai/gpt-oss-20b',messages=self.messages)
-            response_text=respnse.choices[0].message.content
+            response_text = ''
+            response = self.llm.chat.completions.create(model='openai/gpt-oss-20b',messages=self.messages,stream=True)
+            for chunk in response:
+                if chunk.choices:
+                    delta = chunk.choices[0].delta.content
+                    if delta:
+                         print(delta, end='', flush=True)
+                         response_text += delta
+                         time.sleep(0.05)
+                    if chunk.usage:
+                        self.total_tokens += chunk.usage.total_tokens
+                        self.input_tokens += chunk.usage.prompt_tokens
+                        self.output_tokens += chunk.usage.completion_tokens
+
             self.messages.append({
                     'role':'assistant',
                     'content':response_text
             })
 
-            self.total_tokens += respnse.usage.total_tokens
-            self.input_tokens += respnse.usage.prompt_tokens
-            self.output_tokens += respnse.usage.completion_tokens
-            return response_text
+
 
     def chat(self):
-        encodings=AutoTokenizer.from_pretrained('meta-llama/Llama-3.1-8B')
+        encodings = AutoTokenizer.from_pretrained('meta-llama/Llama-3.1-8B')
         while True:
             user_input = input("Ask Something: (type q to terminate): ").strip().lower()
             if user_input == 'q':
                 break
             token_limit = len(encodings.encode(user_input))
-            if token_limit>10:
+            if token_limit > 10:
                  print('Your limit exceed.Please try to shorter one')
                  continue
             if self.total_tokens > 300:
                  print('Unfortunately You have reached the daily limit.Please Try again tomorrow.')
                  break
-            bot_answer = self.bot(user_input)
-            print(bot_answer)
+            self.bot(user_input)
 
     def report(self):
          for message in self.messages:
